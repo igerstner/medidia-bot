@@ -19,6 +19,7 @@ const LIMITE_CODIGOS_VINCULO_24H = 3;
 const LIMITE_SOLICITUDES_RESET = 3;
 const VENTANA_RESET_MS = 15 * MINUTO;
 const LIMITE_CONFIRMACIONES_RESET = 10;
+const LIMITE_BUSQUEDAS_DNI = 20;
 
 // Twilio exige formato E.164 con "+" (y el prefijo "whatsapp:") tanto en el
 // número de origen como en el de destino. Si a cualquiera de los dos le falta
@@ -84,6 +85,7 @@ function crearApp({
   const TWILIO_FROM = aDestinoWhatsApp(twilioFrom || '14155238886');
   const permitirSolicitudReset = crearLimitador(LIMITE_SOLICITUDES_RESET, VENTANA_RESET_MS, reloj);
   const permitirConfirmacionReset = crearLimitador(LIMITE_CONFIRMACIONES_RESET, VENTANA_RESET_MS, reloj);
+  const permitirBusquedaDni = crearLimitador(LIMITE_BUSQUEDAS_DNI, VENTANA_RESET_MS, reloj);
 
   // ---------------------------------------------------------------------------
   // Middlewares de seguridad
@@ -280,6 +282,30 @@ function crearApp({
     } catch (error) {
       log.error('Error en /verificar-codigo-vinculo:', error);
       res.status(500).json({ ok: false, error: 'No se pudo verificar el código' });
+    }
+  });
+
+  // Búsqueda de una persona por DNI para vincularse. Devuelve solo uid y nombre:
+  // el resto del perfil (teléfono, DNI, vínculos) no sale del servidor, y la
+  // colección usuarios no necesita ser listable desde la app.
+  app.post('/buscar-usuario', requiereUsuario, async (req, res) => {
+    const { dni, tipo } = req.body || {};
+    if (!/^\d{7,8}$/.test(String(dni || ''))) {
+      return res.status(400).json({ ok: false, error: 'El DNI debe tener 7 u 8 dígitos.' });
+    }
+    if (!permitirBusquedaDni(req.uid)) {
+      return res.status(429).json({ ok: false, error: 'Demasiadas búsquedas. Esperá unos minutos.' });
+    }
+    try {
+      let consulta = db.collection('usuarios').where('dni', '==', String(dni));
+      if (tipo === 'paciente') consulta = consulta.where('tipo', '==', 'paciente');
+      const snapshot = await consulta.get();
+      const encontrado = snapshot.docs.find((d) => d.id !== req.uid);
+      if (!encontrado) return res.json({ ok: true, usuario: null });
+      res.json({ ok: true, usuario: { uid: encontrado.id, nombre: encontrado.data().nombre || '' } });
+    } catch (error) {
+      log.error('Error en /buscar-usuario:', error);
+      res.status(500).json({ ok: false, error: 'No se pudo realizar la búsqueda' });
     }
   });
 

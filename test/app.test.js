@@ -161,6 +161,38 @@ describe('vinculación familiar', () => {
   });
 });
 
+describe('búsqueda por DNI', () => {
+  let ctx;
+  before(async () => {
+    const db = crearDb({
+      usuarios: {
+        yo: { nombre: 'Yo', dni: '30111222', tipo: 'familiar' },
+        pac1: { nombre: 'Ana', dni: '20111222', tipo: 'paciente', telefono: '5493421111111' },
+        fam9: { nombre: 'Luis', dni: '25111222', tipo: 'familiar' },
+      },
+    });
+    ctx = await levantar({ db, auth: crearAuth({ 'tok-yo': 'yo' }), twilioClient: crearTwilio() });
+  });
+  after(() => ctx.server.close());
+
+  test('exige sesión y DNI válido', async () => {
+    assert.equal((await post(ctx.base, '/buscar-usuario', { dni: '20111222' })).status, 401);
+    assert.equal((await post(ctx.base, '/buscar-usuario', { dni: '12' }, conToken('tok-yo'))).status, 400);
+  });
+
+  test('devuelve solo uid y nombre', async () => {
+    const res = await post(ctx.base, '/buscar-usuario', { dni: '20111222' }, conToken('tok-yo'));
+    assert.deepEqual(await res.json(), { ok: true, usuario: { uid: 'pac1', nombre: 'Ana' } });
+  });
+
+  test('filtra por tipo y no se encuentra a sí mismo', async () => {
+    const tipo = await post(ctx.base, '/buscar-usuario', { dni: '25111222', tipo: 'paciente' }, conToken('tok-yo'));
+    assert.deepEqual(await tipo.json(), { ok: true, usuario: null });
+    const propio = await post(ctx.base, '/buscar-usuario', { dni: '30111222' }, conToken('tok-yo'));
+    assert.deepEqual(await propio.json(), { ok: true, usuario: null });
+  });
+});
+
 describe('reset de contraseña', () => {
   let ctx, auth, tw;
   before(async () => {

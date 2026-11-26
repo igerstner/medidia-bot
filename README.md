@@ -9,13 +9,14 @@ Servicio Node.js + Express que acompaña a la app MediDía. Corre en Render.
 | `POST /bot` | Firma de Twilio (`X-Twilio-Signature`) | Webhook de WhatsApp: el usuario consulta turnos, medicamentos y stock |
 | `POST /enviar-codigo` | Firebase ID token | Genera y envía por WhatsApp el código de vinculación familiar al destinatario |
 | `POST /verificar-codigo-vinculo` | Firebase ID token | Valida el código de vinculación (solo para quien lo pidió) |
+| `POST /buscar-usuario` | Firebase ID token | Busca una persona por DNI; devuelve solo `uid` y `nombre` |
 | `POST /solicitar-reset` | — | Envía un código de reset de contraseña por WhatsApp |
 | `POST /confirmar-reset` | — | Confirma el reset con el código y cambia la contraseña |
 | `GET /` | — | Health check |
 
 Los endpoints autenticados esperan `Authorization: Bearer <idToken>` con el token de Firebase Auth del usuario logueado.
 
-Límites: 3 códigos de vinculación por usuario cada 24 h; 3 solicitudes y 10 confirmaciones de reset por teléfono cada 15 min; 5 intentos por código; códigos de 6 dígitos con vigencia de 10 minutos.
+Límites: 3 códigos de vinculación por usuario cada 24 h; 3 solicitudes y 10 confirmaciones de reset por teléfono y 20 búsquedas por DNI por usuario cada 15 min; 5 intentos por código; códigos de 6 dígitos con vigencia de 10 minutos.
 
 ## Estructura
 
